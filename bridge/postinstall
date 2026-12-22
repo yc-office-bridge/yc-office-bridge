@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+person=$(/usr/bin/stat -f '%Su' /dev/console)
+uid=$(/usr/bin/id -u "$person")
+[[ "$uid" -ge 501 && "$person" != _* && "$3" == / ]] || exit 1
+stage=$(/usr/bin/mktemp -d /private/tmp/yc-install.XXXXXXXX)
+trap '/bin/rm -rf "$stage"' EXIT
+/bin/cp -R bridge workspace Install.command "$stage/"
+/bin/chmod -R a+rX,go-w "$stage"
+cd "$stage"
+/bin/launchctl asuser "$uid" /usr/bin/sudo -u "$person" -H /usr/bin/env -u TMPDIR PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -f "$stage/Install.command"

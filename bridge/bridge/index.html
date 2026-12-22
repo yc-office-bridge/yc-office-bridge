@@ -1,0 +1,37 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YC Office Bridge · 내 컴퓨터</title><link rel="stylesheet" href="/style.css">
+<header><strong><i>YC</i> Office Bridge <span id="version"></span></strong><button id="check">연결 다시 확인</button></header>
+<main>
+<section id="connections">
+<div class="line"><h2>이 컴퓨터의 AI</h2><small>현재 운영체제 사용자 기준</small></div>
+<div class="pair" id="accounts">
+<div><b>Codex · ChatGPT</b><span id="codex-state">확인 중…</span><button disabled id="login-codex">연결</button></div>
+<div><b>Claude Code · Claude</b><span id="claude-state">확인 중…</span><button disabled id="login-claude">연결</button></div>
+</div>
+<p id="notice" role="status">사무실을 바꿔도 로그인 계정은 유지됩니다. 공용 PC에서는 각자 별도 OS 사용자로 로그인하세요.</p>
+<details id="apps"><summary>앱 및 계정 관리</summary>
+<p>공식 설정에서 계정을 연결한 뒤 다시 조회하세요. Codex에서 사용할 수 있는 앱만 연결 상태를 확인합니다. 실제 업무에는 직원별 권한과 승인이 필요합니다.</p>
+<div class="links"><a href="https://chatgpt.com/#settings/Connectors" target="_blank" rel="noreferrer">ChatGPT 앱 연결</a><a href="https://claude.ai/settings/connectors" target="_blank" rel="noreferrer">Claude 커넥터</a><a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Google 계정 관리</a><a href="https://www.youtube.com/account" target="_blank" rel="noreferrer">YouTube 계정</a><button id="refresh">Codex 앱 조회</button></div>
+<div id="inventory" role="status"></div>
+<h3 id="pins"></h3><p>이 브라우저에 바로가기와 별칭만 저장합니다. 계정 전환이나 권한 부여는 각 앱에서 진행하세요. 이메일, 비밀번호, 키는 입력하지 마세요.</p>
+<form id="add"><select id="service" aria-label="앱"></select><input id="alias" placeholder="계정 별칭 (예: 마케팅)" aria-label="계정 별칭" maxlength="30" autocomplete="off"><button>바로가기 추가</button></form><div id="shortcuts"></div>
+</details></section>
+<section><h1>업무 배정</h1>
+<p id="guide"></p><form id="form"><fieldset id="fields" disabled>
+<label>사무실<select id="team"><option value="hq">HQ · 관리자</option><option value="yt">YT · 유튜브</option><option value="kr">KR · 디자인</option></select></label>
+<label>담당 직원<select id="agent"></select></label>
+<p id="role"></p>
+<div class="pair"><button type="button" id="codex">Codex<small></small></button><button type="button" id="claude">Claude Code<small></small></button></div>
+<label>업무 지시<textarea id="task" required maxlength="12000" rows="4" placeholder="예) 첫 주택 구매자를 위한 쇼츠 제목을 5개 작성해 줘."></textarea></label>
+<label id="search-label"><input type="checkbox" id="search"> Codex 웹 검색 허용 · 검색어가 외부에 전달될 수 있습니다</label><p id="flow-info"></p><p>데모 사무실에서도 실행 시 실제 구독 사용량을 씁니다. 별도 API 키는 사용하지 않습니다. 구독의 추가 사용 및 자동 충전 설정은 각 앱에서 확인하세요.</p>
+<button id="go" type="submit">직원에게 업무 지시</button></fieldset></form>
+<button id="stop" hidden>실행 중단</button>
+<details id="native"><summary>개인 Mac 앱에서 직접 이어가기</summary>
+<p>업무 지시문을 복사하고 앱을 엽니다. 앱의 로그인 계정을 확인한 뒤 직접 붙여넣어 전송하세요.</p>
+<div class="pair"><button id="open-codex">복사 후 ChatGPT 열기</button><button id="open-claude">복사 후 Claude 열기</button></div><p id="native-state" role="status"></p></details></section>
+<section><div class="line"><h2>실행 결과</h2><button id="copy" disabled>복사</button></div>
+<p id="state" role="status">로그인 확인 중…</p><article id="output">선택한 직원의 결과가 여기에 표시됩니다.</article>
+<div id="manual" hidden><label>Claude Code 답변 붙여넣기<textarea id="answer" rows="4" maxlength="50000"></textarea></label><button id="return">직접 입력한 결과 반영</button> <button id="discard">취소</button></div>
+<div class="line"><h3>이 탭의 기록</h3><button id="clear">비우기</button></div><div id="history"></div></section></main>
+<footer>기본 직원 명단 · 텍스트 업무 · 웹 검색은 선택 사항 · 외부 발송 및 게시 없음 · 업무와 결과는 Codex 실행 또는 Claude Code 직접 전송 시 전달되며 사무실 서버에 저장되지 않습니다.</footer>
+<script src="/app.js" type="module"></script></html>

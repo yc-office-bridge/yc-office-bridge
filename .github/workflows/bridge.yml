@@ -1,0 +1,107 @@
+name: YC Office Bridge
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish both installers and the signed update feed
+        required: true
+        default: false
+        type: boolean
+  push:
+    branches: [main]
+    paths: ['bridge/**', '.github/workflows/bridge.yml']
+permissions:
+  contents: read
+concurrency:
+  group: bridge-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      PUBLISH: ${{ inputs.publish || (github.event_name == 'push' && vars.BRIDGE_AUTO_PUBLISH == 'true') }}
+      SITE: ${{ vars.BRIDGE_SITE_ORIGIN || 'https://verify.example.org' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache: false
+      - name: Prepare macOS and Windows tools
+        run: |
+          command -v makensis || HOMEBREW_NO_AUTO_UPDATE=1 brew install nsis
+          command -v pkgbuild
+          node --check bridge/set-key.mjs
+      - name: Check destination and signing identity
+        if: env.PUBLISH == 'true'
+        env:
+          BRIDGE_KEY: ${{ secrets.BRIDGE_KEY }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          test "$PRIVATE" = false
+          test "$SITE" != https://verify.example.org
+          test "$GITHUB_REPOSITORY" != ychanminyun/remax-yc-office-handoff
+          test -n "$BRIDGE_KEY"
+          repo="https://github.com/$GITHUB_REPOSITORY.git"
+          ref=$(git ls-remote "$repo" refs/heads/bridge-dist)
+          if [ -n "$ref" ]; then
+            git clone --depth 1 --branch bridge-dist "$repo" "$RUNNER_TEMP/dist"
+            test -s "$RUNNER_TEMP/dist/manifest.json"
+          else
+            git init -b bridge-dist "$RUNNER_TEMP/dist"
+            git -C "$RUNNER_TEMP/dist" remote add origin "$repo"
+          fi
+          node bridge/cloud.mjs key "$RUNNER_TEMP/dist" "$SITE"
+      - name: Package and verify both platforms
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$HOME/.yc-office-release/bridge-ed25519.pem"' EXIT
+          bash bridge/build.sh "$SITE"
+          node bridge/cloud.mjs stage "$RUNNER_TEMP/dist" "$SITE"
+          (cd "$RUNNER_TEMP/dist" && shasum -a 256 -c SHA256SUMS.txt)
+          pkgutil --expand bridge/out/*.pkg "$RUNNER_TEMP/expanded"
+          file bridge/watch-x64.exe | grep -i 'x86-64'
+          file bridge/watch-arm64.exe | grep -Ei 'aarch64|arm64'
+          (cd bridge && node test-update.mjs)
+      - name: Test publishing in an isolated repository
+        if: env.PUBLISH != 'true'
+        run: |
+          set -euo pipefail
+          git init --bare "$RUNNER_TEMP/check.git"
+          git init -b bridge-dist "$RUNNER_TEMP/dist"
+          git -C "$RUNNER_TEMP/dist" remote add origin "$RUNNER_TEMP/check.git"
+      - name: Commit only the distribution files
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          git add -- manifest.json stable.json SHA256SUMS.txt YC-Office-Bridge-*.pkg YC-Office-Bridge-*.exe
+          git -c user.name='YC Office' -c user.email='yc-office@users.noreply.github.com' commit -m "Bridge from $GITHUB_SHA"
+      - name: Verify publication without external writes
+        if: env.PUBLISH != 'true'
+        run: |
+          set -euo pipefail
+          git -C "$RUNNER_TEMP/dist" push origin HEAD:refs/heads/bridge-dist
+          git clone --branch bridge-dist "$RUNNER_TEMP/check.git" "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/check"
+          shasum -a 256 -c SHA256SUMS.txt
+          cmp stable.json "$RUNNER_TEMP/dist/stable.json"
+          cmp manifest.json "$RUNNER_TEMP/dist/manifest.json"
+      - name: Deploy verified files atomically
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/bridge-dist
+          echo "Published both installers and signed feed for $SITE" >> "$GITHUB_STEP_SUMMARY"

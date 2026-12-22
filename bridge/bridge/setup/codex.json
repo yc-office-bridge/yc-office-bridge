@@ -1,0 +1,18 @@
+{
+  "darwin-x64": {
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.149.0-darwin-x64.tgz",
+    "integrity": "sha512-H+mMgW3Nhc5QzGWEklCoFqACuOc0cVpgPkPQRw0LShoK7P5664T6BRnyl1yzT6orKPKv49cXry7DIWWZ19SanQ=="
+  },
+  "darwin-arm64": {
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.149.0-darwin-arm64.tgz",
+    "integrity": "sha512-GsZJbzBWiD48RETrO8VHGAQNgfSrUVxItXZFeD87wswatPi0+lKuQo8Dx4nMYmOZhZrVtwr3al/feRrZxnDV8Q=="
+  },
+  "win32-x64": {
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.149.0-win32-x64.tgz",
+    "integrity": "sha512-qKbwSOOO/fdhQ5MlXE2fts6taPxRPZ/zqeC+eqHD72hLRymV9rFCUbUxOCquognUPRPvS/2/kRCV0UVhoDd3yQ=="
+  },
+  "win32-arm64": {
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.149.0-win32-arm64.tgz",
+    "integrity": "sha512-pUd8MzuwtqT5DhM1NUE1gETWIZ9fkDA1XB7tt9YNIi/peUgLuziQgZd7o0bNON4cNzgbil1YUN1qDTgQm0g3pg=="
+  }
+}
