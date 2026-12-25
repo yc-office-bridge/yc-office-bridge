@@ -1,0 +1,17 @@
+{
+  "origin": "https://ai.yc-realty-6578.chatgpt.site",
+  "version": "0.9.3",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtij/SQZpiI1SRAW9IHn0F18xuB84iqcSMgjVo02NEb4=\n-----END PUBLIC KEY-----\n",
+  "downloads": {
+    "macOS": {
+      "file": "YC-Office-Bridge-0.9.3.pkg",
+      "size": 37763,
+      "sha256": "f5b620121e5c0db40c6b70913abfab8e378d476c0d707d506f08a8ef50fbfa48"
+    },
+    "Windows": {
+      "file": "YC-Office-Bridge-0.9.3.exe",
+      "size": 1286682,
+      "sha256": "69f46e49230a68e0b53dc4e80c3e8913805f07f2470c30c2143c88def42ed6f8"
+    }
+  }
+}
