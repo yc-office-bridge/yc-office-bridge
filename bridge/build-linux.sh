@@ -1,6 +1,7 @@
 #!/bin/bash
 # Flat, scripts-only macOS component package and NSIS Windows installer.
-set -euo pipefail
+set -Eeu -o pipefail
+trap 'echo "Packaging failed at line $LINENO" >&2' ERR
 cd "$(dirname "$0")"
 node configure-origin.mjs "${1:?HTTPS site required}"
 mkdir -p out
@@ -38,9 +39,10 @@ XML
  diff -r ../scripts extracted
  python3 -c 'import xml.etree.ElementTree as ET; assert ET.parse("PackageInfo").find("scripts/postinstall").get("file")=="./postinstall"'
 )
-makensis -V2 setup.nsi
-7z t "out/YC-Office-Bridge-$version.exe" >/dev/null
-7z x -y "out/YC-Office-Bridge-$version.exe" -o"$stage/windows" >/dev/null
+echo 'Mac archive round-trip OK'
+makensis -V3 setup.nsi
+7z t -tNsis "out/YC-Office-Bridge-$version.exe"
+7z x -tNsis -y "out/YC-Office-Bridge-$version.exe" -o"$stage/windows"
 cmp bridge/release.pem "$stage/windows/bridge/release.pem"
 cmp bridge/server.mjs "$stage/windows/bridge/server.mjs"
 cmp Install.cmd "$stage/windows/Install.cmd"

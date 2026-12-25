@@ -20,11 +20,6 @@ jobs:
         env:
           SITE: ${{ vars.BRIDGE_SITE_ORIGIN }}
         run: test "$SITE" = https://ai.yc-realty-6578.chatgpt.site
-      - name: Check manual release mode
-        if: always()
-        env:
-          PUBLISH: ${{ vars.BRIDGE_AUTO_PUBLISH }}
-        run: echo "Only an explicit release may publish from this check."
       - uses: actions/checkout@v4
         if: always()
         with:
@@ -45,7 +40,7 @@ jobs:
       - name: Install packaging tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq nsis libarchive-tools cpio p7zip-full
+          sudo apt-get install -y -qq nsis libarchive-tools cpio 7zip
       - name: Round-trip both installers using an isolated test identity
         run: |
           set -euo pipefail
