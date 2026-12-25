@@ -1,0 +1,50 @@
+name: Verify live Bridge release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-bridge-live.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      SITE: ${{ vars.BRIDGE_SITE_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: bridge-dist
+          path: distribution
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download production files and verify complete contents
+        run: |
+          set -euo pipefail
+          test "$SITE" = https://ai.yc-realty-6578.chatgpt.site
+          version=$(jq -r .version distribution/manifest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for file in YC-Office-Bridge-$version.pkg YC-Office-Bridge-$version.exe stable.json SHA256SUMS.txt manifest.json; do
+            curl -q -fsS --retry 2 --max-time 35 --proto '=https' "$SITE/downloads/bridge/$file" -o "$RUNNER_TEMP/$file" -w '%{response_code} %{size_download} %{content_type}\n'
+            if [[ "$file" == manifest.json ]]; then
+              cmp <(jq -cS . "distribution/$file") <(jq -cS . "$RUNNER_TEMP/$file")
+              jq -e --arg site "$SITE" '.origin == $site' "$RUNNER_TEMP/$file" >/dev/null
+            else
+              cmp "distribution/$file" "$RUNNER_TEMP/$file"
+            fi
+            echo "Verified $file"
+          done
+          (cd "$RUNNER_TEMP" && sha256sum -c SHA256SUMS.txt)
+      - name: Verify the live signed feed, activation and rollback
+        run: |
+          set -euo pipefail
+          jq -r .publicKey distribution/manifest.json > bridge/bridge/release.pem
+          cp "$RUNNER_TEMP/stable.json" bridge/stable.json
+          cd bridge
+          node test-update.mjs
