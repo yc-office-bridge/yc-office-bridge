@@ -1,0 +1,41 @@
+name: Bridge release readiness
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bridge-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify update signing is configured
+        env:
+          READY: ${{ secrets.BRIDGE_KEY != '' }}
+        run: test "$READY" = true
+      - name: Verify release target
+        if: always()
+        env:
+          SITE: ${{ vars.BRIDGE_SITE_ORIGIN }}
+        run: test "$SITE" = https://ai.yc-realty-6578.chatgpt.site
+      - name: Check push publication setting
+        if: always()
+        env:
+          PUBLISH: ${{ vars.BRIDGE_AUTO_PUBLISH }}
+        run: test "$PUBLISH" = true
+      - uses: actions/checkout@v4
+        if: always()
+        with:
+          persist-credentials: false
+      - name: Check dual-platform build inputs
+        if: always()
+        run: |
+          set -eu
+          bash -n bridge/build.sh
+          bash -n bridge/postinstall
+          node --check bridge/cloud.mjs
+          node --check bridge/bridge/setup/install.mjs
+          node --check bridge/register-downloads.mjs
+          node bridge/test-connections.mjs
