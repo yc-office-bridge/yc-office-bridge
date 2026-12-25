@@ -1,0 +1,98 @@
+name: Publish verified YC Office Bridge 0.9.4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-bridge-094.yml']
+permissions:
+  contents: read
+concurrency:
+  group: publish-bridge-094
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'yc-office-bridge/yc-office-bridge' && github.event.before == '9825be31a8b79265fe865e82da4f1fae1e696565'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    env:
+      SITE: ${{ vars.BRIDGE_SITE_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 9825be31a8b79265fe865e82da4f1fae1e696565
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare package tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nsis libarchive-tools cpio 7zip
+      - name: Check destination and signing identity
+        env:
+          BRIDGE_KEY: ${{ secrets.BRIDGE_KEY }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          test "$PRIVATE" = false
+          test "$SITE" = https://ai.yc-realty-6578.chatgpt.site
+          test "$GITHUB_REPOSITORY" != ychanminyun/remax-yc-office-handoff
+          test -n "$BRIDGE_KEY"
+          repo="https://github.com/$GITHUB_REPOSITORY.git"
+          ref=$(git ls-remote "$repo" refs/heads/bridge-dist)
+          if [ -n "$ref" ]; then
+            git clone --depth 1 --branch bridge-dist "$repo" "$RUNNER_TEMP/dist"
+            test -s "$RUNNER_TEMP/dist/manifest.json"
+          else
+            git init -b bridge-dist "$RUNNER_TEMP/dist"
+            git -C "$RUNNER_TEMP/dist" remote add origin "$repo"
+          fi
+          node bridge/cloud.mjs key "$RUNNER_TEMP/dist" "$SITE"
+      - name: Package and verify both platforms
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$HOME/.yc-office-release/bridge-ed25519.pem"' EXIT
+          bash bridge/build-linux.sh "$SITE"
+          node bridge/cloud.mjs stage "$RUNNER_TEMP/dist" "$SITE"
+          (cd "$RUNNER_TEMP/dist" && shasum -a 256 -c SHA256SUMS.txt)
+          bsdtar -tf bridge/out/*.pkg
+          file bridge/watch-x64.exe | grep -Ei 'x86-64|x86_64'
+          file bridge/watch-arm64.exe | grep -Ei 'aarch64|arm64'
+          (cd bridge && node test-update.mjs)
+      - name: Commit only the distribution files
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          git add -- manifest.json stable.json SHA256SUMS.txt YC-Office-Bridge-*.pkg YC-Office-Bridge-*.exe
+          git -c user.name='YC Office' -c user.email='yc-office@users.noreply.github.com' commit -m "Bridge from $GITHUB_SHA"
+      - name: Deploy verified files atomically
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/bridge-dist
+          echo "Published both installers and signed feed for $SITE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify exact public release files plus unattended feed access
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/dist"
+          for file in manifest.json SHA256SUMS.txt YC-Office-Bridge-0.9.4.pkg YC-Office-Bridge-0.9.4.exe stable.json; do
+            for n in {1..32}; do
+              if curl -q -fsS --max-time 30 --proto '=https' "https://raw.githubusercontent.com/yc-office-bridge/yc-office-bridge/bridge-dist/$file" -o "$RUNNER_TEMP/$file" && cmp -s "$dir/$file" "$RUNNER_TEMP/$file"; then break; fi
+              sleep 10
+            done
+            cmp -s "$dir/$file" "$RUNNER_TEMP/$file" || { echo "::error::Live file unavailable or mismatched: $file"; exit 1; }
+            echo "Verified $file"
+          done
+          (cd "$RUNNER_TEMP" && sha256sum -c SHA256SUMS.txt)
+          cmp bridge/bridge/release.pem <(jq -jr .publicKey "$dir/manifest.json")
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {decode} from './bridge/bridge/verify.mjs';
+          const release=decode(readFileSync(process.env.RUNNER_TEMP+'/stable.json'),readFileSync('bridge/bridge/release.pem'));
+          if(release.version!=="0.9.4") throw Error("Unexpected version");
+          console.log('Verified production update signature '+release.version);
+          JS
