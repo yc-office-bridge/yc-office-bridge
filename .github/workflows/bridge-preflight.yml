@@ -41,7 +41,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq nsis libarchive-tools cpio 7zip
-      - name: Round-trip both installers using an isolated test identity
+      - name: Verify both extracted runtimes and update rollback with an isolated test identity
         run: |
           set -euo pipefail
           trap 'rm -f "$HOME/.yc-office-release/bridge-ed25519.pem"' EXIT

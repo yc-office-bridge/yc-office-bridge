@@ -43,9 +43,14 @@ echo 'Mac archive round-trip OK'
 makensis -V3 setup.nsi
 7z t -tNsis "out/YC-Office-Bridge-$version.exe"
 7z x -tNsis -y "out/YC-Office-Bridge-$version.exe" -o"$stage/windows"
-cmp bridge/release.pem "$stage/windows/bridge/release.pem"
-cmp bridge/server.mjs "$stage/windows/bridge/server.mjs"
-cmp Install.cmd "$stage/windows/Install.cmd"
-cmp watch-arm64.exe "$stage/windows/watch-arm64.exe"
-cmp watch-x64.exe "$stage/windows/watch-x64.exe"
+# 7-Zip may retain the NSIS $PLUGINSDIR prefix in the extracted paths.
+mapfile -t installers < <(find "$stage/windows" -type f -name Install.cmd)
+test "${#installers[@]}" = 1
+win=$(dirname "${installers[0]}")
+for name in Install.cmd watch-x64.exe watch-arm64.exe Go-LICENSE.txt; do
+  cmp "$name" "$win/$name"
+done
+diff -qr bridge "$win/bridge"
+diff -qr workspace "$win/workspace"
+echo "Windows archive round-trip OK"
 node register-downloads.mjs
