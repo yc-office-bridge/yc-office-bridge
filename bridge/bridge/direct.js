@@ -88,13 +88,13 @@ if(!window.opener||!trusted.includes(origin)){
         status.textContent=employee.name+' · 초안 작성 중'
         send({type:'yc-started',id})
       }:undefined
-      const {result}=await execute(page,{apps:event.data.apps,appAccess:event.data.appAccess,id:employee.id,team:employee.team,provider,employee,task,review,web:event.data.web===true&&!review},onStarted)
-      send({type:'yc-output',id,result})
+      const {result,usage}=await execute(page,{apps:event.data.apps,appAccess:event.data.appAccess,id:employee.id,team:employee.team,provider,employee,task,review,web:event.data.web===true&&!review},onStarted)
+      send({type:'yc-output',id,result,usage})
       status.textContent='사무실에 저장 중…'
     }catch(error){send({type:'yc-output',id,error:error.message})}
     finally{busy=false}
   })
-  try{const state=await check();send({type:'yc-ready',web:true,apps:true,executionStart:true,profileContext:true,providers:{codex:state.codex,claude:state.claude}});status.textContent='업무를 받는 중…';window.opener.focus()}
+  try{const state=await check();send({type:'yc-ready',web:true,claudeWeb:true,apps:true,executionStart:true,profileContext:true,strictProfile:true,providers:{codex:state.codex,claude:state.claude}});status.textContent='업무를 받는 중…';window.opener.focus()}
   catch(error){send({type:'yc-error',error:error.message})}
 }
 }

@@ -4,7 +4,7 @@ const root = new URL("../", import.meta.url);
 const destination = new URL("public/downloads/bridge/", root);
 mkdirSync(destination, { recursive: true });
 const downloads = Object.fromEntries([["macOS", "pkg"], ["Windows", "exe"]].map(([os, extension]) => {
-  const file = `YC-Office-Bridge-0.9.2.${extension}`;
+  const file = `YC-Office-Bridge-0.9.3.${extension}`;
   const bytes = readFileSync(new URL(`out/${file}`, import.meta.url));
   writeFileSync(new URL(file, destination), bytes);
   return [os, { file, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }];

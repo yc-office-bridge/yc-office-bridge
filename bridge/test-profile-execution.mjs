@@ -23,6 +23,14 @@ if(args[0]==='app-server'){
   return;
 }
 const prompt=fs.readFileSync(0,'utf8');
+if(args[args.indexOf('--tools')+1]==='WebSearch'){
+  if(!args.includes('--restricted')||args[args.indexOf('--allowedTools')+1]!=='WebSearch'||!args.includes('--strict-mcp-config')||prompt.includes('FIXTURE'))process.exit(10);
+  const emit=x=>console.log(JSON.stringify(x));
+  emit({type:'stream_event',event:{type:'message_start'}});
+  emit({type:'assistant',message:{content:[{type:'tool_use',id:'a',name:'WebSearch'}]}});
+  emit({type:'user',message:{content:[{type:'tool_result',tool_use_id:prompt.includes('mismatch')?'b':'a',is_error:prompt.includes('denied'),content:'Links: [{"url":"https://example.org/"}]'}]}});
+  return emit({type:'result',subtype:'success',result:'https://example.org/'});
+}
 if(!prompt.includes('MANUAL_FIXTURE')||!prompt.includes('MEMORY_FIXTURE'))process.exit(7);
 if(args[0]==='exec'){
   if(!prompt.includes('Use the verified profile checklist.')||!prompt.includes('verifiedPlugins'))process.exit(8);
@@ -34,7 +42,7 @@ if(args[0]==='exec'){
      args[args.indexOf('--tools')+1]!=='')process.exit(9);
   console.log('{"type":"system","subtype":"init"}');
   console.log('{"type":"stream_event","event":{"type":"message_start"}}');
-  console.log('{"type":"result","subtype":"success","result":"Claude result"}');
+  console.log(JSON.stringify({type:'result',subtype:'success',result:prompt.includes('https://example.org/')?'See https://example.org/':'Claude result'}));
 }
 `,{mode:0o700})
 try {
@@ -51,6 +59,11 @@ try {
   assert.equal(starts,2)
   await assert.rejects(run('codex',{...staff,plugins:[{name:'Missing'}]},'Draft',signal),/plugin/)
   await assert.rejects(run('claude',staff,'Draft',signal,true),/restricted/)
+  const strict={...staff,strictProfile:true}
+  assert.match(await run('claude',strict,'Public search',signal,true,false,false,undefined,start),/WebSearch/)
+  assert.equal(starts,3)
+  for(const failure of ['mismatch','denied'])await assert.rejects(run('claude',strict,failure,signal,true),/search/)
+  await assert.rejects(run('claude',strict,'review',signal,true,true),/restricted/)
   console.log('PASS saved profile, scoped installed skills/plugins, Codex and Claude routing and real start event parsing (fixture)')
 } finally {
   await rm(root,{recursive:true,force:true})

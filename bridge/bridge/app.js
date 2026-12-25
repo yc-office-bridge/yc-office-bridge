@@ -317,10 +317,11 @@ $('refresh').onclick=async()=>{
 }
 if(preset.get('status')==='1'&&window.opener&&office===hosted){
   document.querySelector('main').textContent='이 컴퓨터의 구독 로그인을 확인하고 있습니다. 업무는 실행하지 않습니다.'
-  document.querySelector('footer').textContent='사무실에는 로그인 여부만 전달합니다.'
+  document.querySelector('footer').textContent='사무실에 설치 상태, Bridge 버전과 로그인 여부를 전달합니다.'
   try{
-    const {codex,claude}=await api('status')
-    window.opener.postMessage({type:'availability',codex,claude},office)
+    const {codex,claude,installed,platform}=await api('status')
+    const {version}=await (await fetch('/health',{cache:'no-store'})).json()
+    window.opener.postMessage({type:'availability',codex,claude,installed,platform,version,strictProfile:true},office)
     document.querySelector('main').textContent='확인 완료 · 사무실로 돌아가세요.'
   }catch{document.querySelector('main').textContent='로그인 확인 실패 · Bridge를 다시 시작하세요.'}
 }else if(!profile)await check(true)

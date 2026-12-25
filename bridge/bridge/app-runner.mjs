@@ -34,7 +34,7 @@ export async function withRuntime(signal,work){
     }
   }
   try{
-    await rpc("initialize",{clientInfo:{name:"yc_office",version:"0.9.2"},capabilities:{experimentalApi:true}})
+    await rpc("initialize",{clientInfo:{name:"yc_office",version:"0.9.3"},capabilities:{experimentalApi:true}})
     send({method:"initialized"})
     const {thread}=await rpc("thread/start",{ephemeral:true,sandbox:"read-only",approvalPolicy:"on-request",modelProvider:"openai"})
     const threadId=thread.id

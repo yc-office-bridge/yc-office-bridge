@@ -67,7 +67,7 @@ printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"�
    if(chunk.done)break
    tail+=Buffer.from(chunk.value).toString()
  }
- assert.deepEqual(JSON.parse(tail),{type:'finished',result:'실행 결과'})
+ assert.deepEqual(JSON.parse(tail),{type:'finished',result:'실행 결과',usage:{provider:'codex',skills:[],plugins:[]}})
  writeFileSync(join(fixture,'login-disabled'),'')
  const blocked=await post('/run',{...input,page:second})
  assert.equal(blocked.status,502)

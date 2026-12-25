@@ -8,7 +8,7 @@ case "$arch" in
   arm64) hash=3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b ;;
   x64) hash=c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741 ;;
 esac
-echo "YC Office Bridge 0.9.2 · macOS $arch"
+echo "YC Office Bridge 0.9.3 · macOS $arch"
 d=$(/usr/bin/mktemp -d)
 trap '/bin/rm -rf "$d"' EXIT
 file=node-v22.24.0-darwin-$arch

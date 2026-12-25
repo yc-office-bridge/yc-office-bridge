@@ -1,13 +1,13 @@
 Unicode true
-Name "YC Office Bridge 0.9.2"
-OutFile "out/YC-Office-Bridge-0.9.2.exe"
+Name "YC Office Bridge 0.9.3"
+OutFile "out/YC-Office-Bridge-0.9.3.exe"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ShowInstDetails show
 Page instfiles
-VIProductVersion "0.9.2.0"
-VIAddVersionKey "FileVersion" "0.9.2"
-VIAddVersionKey "ProductVersion" "0.9.2"
+VIProductVersion "0.9.3.0"
+VIAddVersionKey "FileVersion" "0.9.3"
+VIAddVersionKey "ProductVersion" "0.9.3"
 VIAddVersionKey "FileDescription" "YC Office Bridge"
 VIAddVersionKey "LegalCopyright" "REMAX YC Realty"
 Section

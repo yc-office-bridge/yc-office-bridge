@@ -6,7 +6,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {decode,newer} from './verify.mjs'
 
 const dir=dirname(fileURLToPath(import.meta.url))
-const base='0.9.2'
+const base='0.9.3'
 const key=readFileSync(join(dir,'release.pem'))
 const next=join(dir,'next.json'), active=join(dir,'active.json'), trial=join(dir,'trial.json')
 const read=file=>decode(readFileSync(file),key)

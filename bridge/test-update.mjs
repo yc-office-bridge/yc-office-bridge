@@ -25,6 +25,14 @@ function feed(version,content){
  const payload=JSON.stringify({product:'YC-Office-Bridge/1',version,files:{...release.files,'bridge/service.mjs':content}})
  return JSON.stringify({payload,signature:sign(null,Buffer.from(payload),privateKey).toString('base64')})
 }
+async function until(ready){
+ for(let i=0;i<120;i++){
+   if(child.exitCode!==null)throw Error("Bridge test process stopped early")
+   if(await ready())return
+   await wait(50)
+ }
+ throw Error("Bridge test startup timeout")
+}
 let child
 function run(){
  child=spawn(process.execPath,['--experimental-strip-types','bridge/server.mjs'],{cwd:tmp,stdio:'ignore'})
@@ -33,13 +41,14 @@ function run(){
 try{
  write('feed',feed(bump(1),service.replace(release.version,bump(1))))
  const exit=run()
- await wait(480)
+ await until(()=>existsSync(join(tmp,'bridge/next.json')))
  assert(existsSync(join(tmp,'bridge/next.json')))
  assert.equal(child.exitCode,null)
  assert.equal((await exit)[0],0)
  const done=run()
- await wait(650)
+
  const health=async()=> (await (await fetch('http://127.0.0.1:39872/health')).json()).version
+ await until(async()=>await health().catch(()=>null)===bump(1) && existsSync(join(tmp,"bridge/active.json")))
  assert.equal(await health(),bump(1))
  assert(existsSync(join(tmp,'bridge/active.json')))
  child.kill()
@@ -47,7 +56,8 @@ try{
  write('bridge/next.json',feed(bump(2),'throw Error("failed trial")'))
  assert.equal((await run())[0],1)
  const last=run()
- await wait(600)
+
+ await until(async()=>await health().catch(()=>null)===bump(1) && existsSync(join(tmp,"bridge/active.json")))
  assert.equal(await health(),bump(1))
  child.kill()
  await last

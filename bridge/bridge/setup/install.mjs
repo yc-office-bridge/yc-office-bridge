@@ -45,7 +45,7 @@ function start(){
  if(win){
   mkdirSync(startDir,{recursive:true})
   copyFileSync(join(src,'watch-'+process.arch+'.exe'),watch)
-  writeFileSync(flag,'0.9.2')
+  writeFileSync(flag,'0.9.3')
   const child=spawn(watch,[],{detached:true,stdio:'ignore',windowsHide:true,cwd:root})
   child.unref()
   return
@@ -106,8 +106,8 @@ async function main(){
  }finally{rmSync(stage,{recursive:true,force:true})}
  for(let i=0;i<50;i++){
   await wait(400)
-  if((await health())?.version==='0.9.2'){
-   console.log('YC Office Bridge 0.9.2 is running. Automatic startup enabled.')
+  if((await health())?.version==='0.9.3'){
+   console.log('YC Office Bridge 0.9.3 is running. Automatic startup enabled.')
    console.log('Open http://127.0.0.1:37881 to check your AI accounts.')
    return
   }
