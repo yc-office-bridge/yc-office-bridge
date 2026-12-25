@@ -1,4 +1,4 @@
-name: Verify live Bridge release
+name: Verify Bridge distribution and signed updates
 on:
   workflow_dispatch:
   push:
@@ -24,14 +24,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Download production files and verify complete contents
+      - name: Compare public downloads, including the unattended feed, with bridge-dist
         run: |
           set -euo pipefail
           test "$SITE" = https://ai.yc-realty-6578.chatgpt.site
           version=$(jq -r .version distribution/manifest.json)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           for file in YC-Office-Bridge-$version.pkg YC-Office-Bridge-$version.exe stable.json SHA256SUMS.txt manifest.json; do
-            curl -q -fsS --retry 2 --max-time 35 --proto '=https' "$SITE/downloads/bridge/$file" -o "$RUNNER_TEMP/$file" -w '%{response_code} %{size_download} %{content_type}\n'
+            curl -q -fsS --retry 2 --max-time 35 --proto '=https' "https://raw.githubusercontent.com/yc-office-bridge/yc-office-bridge/bridge-dist/$file" -o "$RUNNER_TEMP/$file" -w '%{response_code} %{size_download} %{content_type}\n'
             if [[ "$file" == manifest.json ]]; then
               cmp <(jq -cS . "distribution/$file") <(jq -cS . "$RUNNER_TEMP/$file")
               jq -e --arg site "$SITE" '.origin == $site' "$RUNNER_TEMP/$file" >/dev/null
@@ -44,7 +44,54 @@ jobs:
       - name: Verify the live signed feed, activation and rollback
         run: |
           set -euo pipefail
-          jq -r .publicKey distribution/manifest.json > bridge/bridge/release.pem
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libarchive-tools 7zip
+          mkdir -p "$RUNNER_TEMP/win" "$RUNNER_TEMP/mac"
+          7z x -tNsis -y "$RUNNER_TEMP/"*.exe -o"$RUNNER_TEMP/win" >/dev/null
+          bsdtar -xOf "$RUNNER_TEMP/"*.pkg Scripts | bsdtar -xf - -C "$RUNNER_TEMP/mac"
+          win=$(dirname "$(find "$RUNNER_TEMP/win" -type f -name Install.cmd -print -quit)")
+          diff -qr "$win/bridge" "$RUNNER_TEMP/mac/bridge"
+          cmp "$win/bridge/release.pem" <(jq -jr .publicKey distribution/manifest.json)
+          cp "$win/bridge/release.pem" bridge/bridge/release.pem
+          echo "Both installers contain identical runtimes and the matching verification key"
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import {decode} from './bridge/bridge/verify.mjs'
+          const dir=process.env.RUNNER_TEMP
+          const loader=readFileSync(dir+'/mac/bridge/server.mjs','utf8')
+          const source=loader.slice(loader.indexOf('const url='),loader.indexOf('const current='))
+          const base=source.match(/'([^']+)'==='([^']+)'/);
+          if(!base||base[1]!==base[2]||!source.includes('? \'https://raw.githubusercontent.com/yc-office-bridge/yc-office-bridge/bridge-dist/stable.json\''))throw Error("Update route mismatch")
+          const r=decode(readFileSync(dir+'/stable.json'),readFileSync('bridge/bridge/release.pem'))
+          for(const [name,text] of Object.entries(r.files))if(readFileSync(dir+'/mac/'+name,'utf8')!==text)throw Error('Different runtime '+name)
+          console.log('All signed runtime files and update URL matched')
+          JS
+          # Simulate an older service and shorten only the waiting periods.
+          # The loader's network call, trust key and verification remain intact.
+          cd "$RUNNER_TEMP/mac"
+          node --input-type=module <<'JS'
+          import fs from "node:fs"
+          let file="bridge/server.mjs"
+          let original=fs.readFileSync(file,"utf8")
+          let test=original.replace(/const base='[0-9.]+'/,"const base='0.9.2'").replace("wait(60000)","wait(200)").replace("wait(30000)","wait(200)")
+          if(test===original)throw Error("Missing test anchor")
+          fs.writeFileSync(file,test)
+          file="bridge/service.mjs"
+          fs.writeFileSync(file,fs.readFileSync(file,"utf8").replace(">300000",">800"))
+          JS
+          timeout 50s node --experimental-strip-types bridge/server.mjs
+          cmp bridge/next.json "$RUNNER_TEMP/stable.json"
+          node --experimental-strip-types bridge/server.mjs &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do if test -f bridge/active.json; then break; fi; sleep 0.25; done
+          cmp bridge/active.json "$RUNNER_TEMP/stable.json"
+          version=$(jq -r .version "$RUNNER_TEMP/manifest.json")
+          curl -fsS http://127.0.0.1:37881/health | jq -e --arg v "$version" '.service=="YC Office Bridge" and .version==$v'
+          kill "$pid"
+          trap - EXIT
+          echo "Downloaded, authenticated and activated the live update with simulated previous version"
+          cd "$GITHUB_WORKSPACE"
           cp "$RUNNER_TEMP/stable.json" bridge/stable.json
           cd bridge
           node test-update.mjs
