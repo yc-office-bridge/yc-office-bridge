@@ -57,7 +57,7 @@ export const server=createServer(async (req,res)=>{
   res.setHeader('Referrer-Policy','no-referrer')
   if(req.headers.host!==new URL(base).host || req.socket.remoteAddress!=='127.0.0.1')return reply(403,{})
   try{
-    if(req.method==='GET'&&req.url==='/health')return reply(200,{service:'YC Office Bridge',version:'0.9.3',busy})
+    if(req.method==='GET'&&req.url==='/health')return reply(200,{service:'YC Office Bridge',version:'0.9.4',busy})
     const appCheck=req.url.startsWith('/app-status?') && ['http://127.0.0.1:8090','http://localhost:8090','https://office.example.invalid'].includes(req.headers.origin)
     if((appCheck || (req.url==='/availability'&&offices.has(req.headers.origin)))&&['GET','OPTIONS'].includes(req.method)){
       res.setHeader('Access-Control-Allow-Origin',req.headers.origin)

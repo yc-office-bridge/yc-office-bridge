@@ -22,7 +22,9 @@ if(mode==='key'){
  const source='public/downloads/bridge/'
  const {version,files}=decode(read(source+'stable.json'),pub)
  if(previous && (pub!==previous.publicKey || !newer(version,previous.version)))throw Error('Keep signing key and increment Bridge version')
- if(!read('bridge/bridge/server.mjs').includes(origin+'/downloads/bridge/stable.json'))throw Error('Wrong update URL')
+ const loader=read('bridge/bridge/server.mjs')
+ if(origin==='https://ai.yc-realty-6578.chatgpt.site'&&!loader.includes('https://raw.githubusercontent.com/yc-office-bridge/yc-office-bridge/bridge-dist/stable.json'))throw Error('Missing public signed feed')
+ if(!loader.includes(origin+'/downloads/bridge/stable.json'))throw Error('Wrong update URL')
  for(const name of ['bridge/service.mjs','bridge/direct.js','bridge/app.js'])if(!files[name].includes(origin))throw Error('Wrong site '+name)
  const downloads=JSON.parse(read('workspace/bridge-downloads.json'))
  mkdirSync(dir,{recursive:true})

@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 node configure-origin.mjs "${1:?HTTPS site required}"
 mkdir -p out
 version=$(sed -n "s/^const base='\([0-9.]*\)'$/\1/p" bridge/server.mjs)
-test "$version" = 0.9.3
+test "$version" = 0.9.4
 for pair in amd64:x64 arm64:arm64; do
   GOOS=windows GOARCH="${pair%:*}" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H windowsgui" -o "watch-${pair#*:}.exe" windows/watch_windows.go
 done

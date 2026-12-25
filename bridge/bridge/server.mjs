@@ -6,11 +6,15 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {decode,newer} from './verify.mjs'
 
 const dir=dirname(fileURLToPath(import.meta.url))
-const base='0.9.3'
+const base='0.9.4'
 const key=readFileSync(join(dir,'release.pem'))
 const next=join(dir,'next.json'), active=join(dir,'active.json'), trial=join(dir,'trial.json')
 const read=file=>decode(readFileSync(file),key)
-const url='https://office.example.invalid/downloads/bridge/stable.json'
+// The hosted office requires a browser session. This public feed is verified
+// with the Ed25519 key embedded in the installer before any files are used.
+const url='https://office.example.invalid'==='https://ai.yc-realty-6578.chatgpt.site'
+ ? 'https://raw.githubusercontent.com/yc-office-bridge/yc-office-bridge/bridge-dist/stable.json'
+ : 'https://office.example.invalid/downloads/bridge/stable.json'
 const current=existsSync(active)?read(active):null
 let selected=current
 // An unconfirmed trial never replaces the last successful release.

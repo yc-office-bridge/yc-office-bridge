@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rm -f "$HOME/.yc-office-release/bridge-ed25519.pem"' EXIT
-          bash bridge/build-linux.sh https://verify.example.org
-          node bridge/cloud.mjs stage "$RUNNER_TEMP/dist" https://verify.example.org
+          bash bridge/build-linux.sh https://ai.yc-realty-6578.chatgpt.site
+          node bridge/cloud.mjs stage "$RUNNER_TEMP/dist" https://ai.yc-realty-6578.chatgpt.site
           (cd "$RUNNER_TEMP/dist" && sha256sum -c SHA256SUMS.txt)
           (cd bridge && node test-update.mjs)

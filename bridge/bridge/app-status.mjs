@@ -27,7 +27,7 @@ async function installed() {
       child.stdin.once("error",reject);
     });
     async function read(){
-      send({id:1,method:"initialize",params:{clientInfo:{name:"yc_office",version:"0.9.3"},capabilities:{experimentalApi:true}}});
+      send({id:1,method:"initialize",params:{clientInfo:{name:"yc_office",version:"0.9.4"},capabilities:{experimentalApi:true}}});
       for await (const line of lines) {
         const msg = JSON.parse(line);
         if (msg.error) return;

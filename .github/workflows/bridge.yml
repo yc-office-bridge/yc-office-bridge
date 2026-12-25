@@ -13,12 +13,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: bridge-release
+  group: bridge-release-linux
   cancel-in-progress: false
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: write
@@ -38,8 +38,8 @@ jobs:
           cache: false
       - name: Prepare macOS and Windows tools
         run: |
-          command -v makensis || HOMEBREW_NO_AUTO_UPDATE=1 brew install nsis
-          command -v pkgbuild
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nsis libarchive-tools cpio 7zip
           node --check bridge/set-key.mjs
       - name: Check destination and signing identity
         if: env.PUBLISH == 'true'
@@ -66,11 +66,11 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rm -f "$HOME/.yc-office-release/bridge-ed25519.pem"' EXIT
-          bash bridge/build.sh "$SITE"
+          bash bridge/build-linux.sh "$SITE"
           node bridge/cloud.mjs stage "$RUNNER_TEMP/dist" "$SITE"
           (cd "$RUNNER_TEMP/dist" && shasum -a 256 -c SHA256SUMS.txt)
-          pkgutil --expand bridge/out/*.pkg "$RUNNER_TEMP/expanded"
-          file bridge/watch-x64.exe | grep -i 'x86-64'
+          bsdtar -tf bridge/out/*.pkg
+          file bridge/watch-x64.exe | grep -Ei 'x86-64|x86_64'
           file bridge/watch-arm64.exe | grep -Ei 'aarch64|arm64'
           (cd bridge && node test-update.mjs)
       - name: Test publishing in an isolated repository

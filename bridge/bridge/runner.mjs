@@ -110,7 +110,7 @@ async function codexInventory(cwd, wantsPlugins, signal) {
   let skills,plugins
   try {
     signal?.throwIfAborted()
-    send({id:1,method:'initialize',params:{clientInfo:{name:'yc_office',version:'0.9.3'},capabilities:{experimentalApi:true}}})
+    send({id:1,method:'initialize',params:{clientInfo:{name:'yc_office',version:'0.9.4'},capabilities:{experimentalApi:true}}})
     for await (const line of lines) {
       const reply=JSON.parse(line)
       if (reply.id===1 && !reply.error) {
