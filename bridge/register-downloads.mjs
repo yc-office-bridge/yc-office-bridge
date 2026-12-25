@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const root = new URL("../", import.meta.url);
 const destination = new URL("public/downloads/bridge/", root);
 mkdirSync(destination, { recursive: true });
+mkdirSync(new URL("workspace/", root), { recursive: true });
 const downloads = Object.fromEntries([["macOS", "pkg"], ["Windows", "exe"]].map(([os, extension]) => {
   const file = `YC-Office-Bridge-0.9.3.${extension}`;
   const bytes = readFileSync(new URL(`out/${file}`, import.meta.url));

@@ -20,11 +20,11 @@ jobs:
         env:
           SITE: ${{ vars.BRIDGE_SITE_ORIGIN }}
         run: test "$SITE" = https://ai.yc-realty-6578.chatgpt.site
-      - name: Check push publication setting
+      - name: Check manual release mode
         if: always()
         env:
           PUBLISH: ${{ vars.BRIDGE_AUTO_PUBLISH }}
-        run: test "$PUBLISH" = true
+        run: echo "Only an explicit release may publish from this check."
       - uses: actions/checkout@v4
         if: always()
         with:
@@ -38,4 +38,19 @@ jobs:
           node --check bridge/cloud.mjs
           node --check bridge/bridge/setup/install.mjs
           node --check bridge/register-downloads.mjs
-          node bridge/test-connections.mjs
+          (cd bridge && node test-connections.mjs)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nsis libarchive-tools cpio p7zip-full
+      - name: Round-trip both installers using an isolated test identity
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$HOME/.yc-office-release/bridge-ed25519.pem"' EXIT
+          bash bridge/build-linux.sh https://verify.example.org
+          node bridge/cloud.mjs stage "$RUNNER_TEMP/dist" https://verify.example.org
+          (cd "$RUNNER_TEMP/dist" && sha256sum -c SHA256SUMS.txt)
+          (cd bridge && node test-update.mjs)

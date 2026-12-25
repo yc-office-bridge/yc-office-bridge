@@ -76,6 +76,7 @@ function prepareCodex(stage){
  return bundled
 }
 async function main(){
+ if(existsSync(join(root,'bridge/manual-install')))throw Error('Remove the ZIP edition with its own Remove command before installing this edition.')
  const before=await health()
  if(before?.busy)throw Error('An office job is running. Wait until it finishes.')
  if(cmd==='remove'){
