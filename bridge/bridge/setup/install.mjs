@@ -5,7 +5,7 @@ import {dirname,join,resolve} from 'node:path'
 import {homedir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
-import {createHash} from 'node:crypto'
+import {createHash,verify} from 'node:crypto'
 import {environment} from '../runner.mjs'
 const win=process.platform==='win32'
 if(!win&&process.platform!=='darwin')throw Error('macOS or Windows 11 required')
@@ -90,24 +90,62 @@ async function waitForHealth(expected){
  }
  return false
 }
+// Trust this historic issuer only for identifying the already installed 0.9.2.
+// No code from its envelope is copied into the new installation or update feed.
+const previous092='7acacbfe5da776acb95a90519646911a8746ac48143d32e48398ccca83e0cd61'
+function installedRelease(active){
+ const bytes=readFileSync(active)
+ const currentKey=readFileSync(join(src,'bridge/release.pem'))
+ try{return {version:decode(bytes,currentKey).version,legacy:false}}
+ catch(err){
+  if(err.message!=='Invalid signature')throw err
+  const oldKey=readFileSync(join(root,'bridge/release.pem'))
+  if(createHash('sha256').update(oldKey).digest('hex')!==previous092)throw err
+  const {payload,signature}=JSON.parse(bytes)
+  if(typeof payload!=='string'||typeof signature!=='string'||!verify(null,Buffer.from(payload),oldKey,Buffer.from(signature,'base64')))throw err
+  const meta=JSON.parse(payload)
+  if(meta.product!=='YC-Office-Bridge/1'||meta.version!=='0.9.2')throw Error('Invalid release')
+  return {version:meta.version,legacy:true}
+ }
+}
+let phase='start'
+function reason(e){
+ const allowed=['EACCES','EPERM','ENOENT','ENOSPC','EEXIST','EIO','ENOTDIR','EROFS','EDQUOT','EBUSY','EMFILE','ELOOP','EINVAL','ENAMETOOLONG']
+ if(allowed.includes(e.code))return e.code
+ if(e.message==='Invalid signature')return 'SIGNATURE'
+ if(e.message==='Invalid release'||e instanceof SyntaxError)return 'FORMAT'
+ return 'OTHER'
+}
 async function installMac(){
+ phase='directory'
  const version='0.9.5'
  if(existsSync(join(root,'bridge/manual-install')))return failMac('M07','ZIP 설치본을 먼저 확인하세요.')
- mkdirSync(root,{recursive:true,mode:0o700})
+ if(!existsSync(root))mkdirSync(root,{recursive:true,mode:0o700})
  const lock=join(root,'.setup-lock')
- try{mkdirSync(lock)}catch{return failMac('M20','다른 설치가 진행 중이거나 폴더 권한이 없습니다.')}
+ phase='lock'
+ try{mkdirSync(lock)}catch(e){
+  if(e.code==='EEXIST')return failMac('M20','설치 잠금 폴더가 있습니다. 이전 설치 상태를 확인하세요.')
+  throw e
+ }
  try{
+ phase='health'
  const before=await health()
  if(before?.busy)return failMac('M21','진행 중인 업무가 끝난 뒤 다시 시도하세요.')
  if(before?.unknown||before&&!existsSync(plist))return failMac('M22','37881 포트를 다른 프로그램이 사용 중입니다.')
+ if(before&&(typeof before.version!=='string'||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(before.version)))return failMac('M41','기존 Bridge 버전을 확인하지 못했습니다. 기존 설치를 유지합니다.')
  if(before&&newer(before.version,version))return failMac('M23','더 최신 버전이 실행 중입니다. 기존 버전을 유지합니다.')
+ phase='active'
  const active=join(root,'bridge/active.json')
- if(existsSync(active)&&newer(decode(readFileSync(active),readFileSync(join(src,'bridge/release.pem'))).version,version))
+ const previous=existsSync(active)?installedRelease(active):null
+ if(previous?.legacy)report('M50','이전 0.9.2 업데이트 서명 확인 완료')
+ if(previous&&newer(previous.version,version))
   return failMac('M23','기존 업데이트 버전이 더 높습니다.')
+ phase='stage'
  const stage=mkdtempSync(join(root,'.install-'))
  const backup=join(stage,'backup')
  let retain=false
  try{
+  phase='cli'
   const cli=join(root,'runtime/bin/codex')
   const checkCli=p=>existsSync(p)&&spawnSync(p,['--version'],{env:environment(),timeout:15000}).status===0
   let ready=checkCli(cli)||checkCli(join(homedir(),'.local/bin/codex'))
@@ -118,17 +156,19 @@ async function installMac(){
   }
   if(!ready)report('M26','Codex를 사용할 수 없습니다. Bridge만 설치하고 계정 연결은 별도 확인합니다.')
   const replaceRuntime=ready&&existsSync(join(stage,'runtime'))
-  if(before?.version===version&&!replaceRuntime){
+  if(before?.version===version&&!replaceRuntime&&!previous?.legacy){
    report('M27','동일한 버전이 정상 실행 중입니다. 중복 설치를 생략합니다.')
    return
   }
+  phase='copy'
   for(const name of ['bridge','workspace'])cpSync(join(src,name),join(stage,name),{recursive:true})
   copyFileSync(process.execPath,join(stage,node))
   chmodSync(join(stage,node),0o755)
   execFileSync(join(stage,node),['--experimental-strip-types','--check',join(stage,'bridge/server.mjs')])
   const now=await health()
   if(now?.busy||now?.unknown||now?.version!==before?.version)return failMac('M28','실행 상태가 바뀌어 설치를 중단했습니다.')
-  mkdirSync(backup)
+  phase='backup'
+  mkdirSync(backup,{mode:0o700})
   const hadPlist=existsSync(plist)
   if(hadPlist)copyFileSync(plist,join(backup,'old.plist'))
   const saved=[],added=[]
@@ -145,7 +185,11 @@ async function installMac(){
    }
    start()
    if(!await waitForHealth(version))throw Error('health')
-   report('M31','Bridge 0.9.5 실행 확인 완료 · 127.0.0.1:37881')
+   if(previous?.legacy){
+    renameSync(backup,join(root,'.previous-0.9.2-'+stage.slice(-6)))
+    try{report('M51','이전 0.9.2 설치 백업 보존 완료')}catch{}
+   }
+   try{report('M31','Bridge 0.9.5 실행 확인 완료 · 127.0.0.1:37881')}catch{}
   }catch(e){
    report(e.message==='port'?'M32':e.message==='health'?'M33':'M34','교체 또는 자동 시작 실패. 이전 설치로 복구합니다.')
    try{
@@ -179,7 +223,7 @@ async function main(){
  }
  if(before?.unknown||before&&!(win?(existsSync(watch)||existsSync(legacy)):existsSync(plist)))throw Error('Port 37881 is busy. Stop any older Bridge terminal first.')
  if(src===root)throw Error('Run the installer from the extracted download.')
- mkdirSync(root,{recursive:true,mode:0o700})
+ if(!existsSync(root))mkdirSync(root,{recursive:true,mode:0o700})
  const stage=mkdtempSync(join(root,'.install-'))
  try{
   try{prepareCodex(stage)}catch(e){if(!existsSync(join(homedir(),'.local/bin',win?'claude.exe':'claude')))throw e;console.warn('Codex unavailable. Check the connection panel.')}
@@ -207,4 +251,8 @@ async function main(){
  }
  throw Error('Automatic startup was not confirmed. Check login item settings.')
 }
-main().catch(e=>{if(win)console.error(e.message);else if(e.message!=='install')report('M40','설치 준비 실패. 디스크 공간과 사용자 폴더 권한을 확인하세요.');process.exitCode=1})
+main().catch(e=>{if(win)console.error(e.message);else if(e.message!=='install'){
+ const info={directory:['M42','설치 폴더 준비'],lock:['M43','설치 잠금'],health:['M44','실행 상태 확인'],active:['M45','이전 업데이트 확인'],stage:['M46','임시 폴더 생성'],cli:['M47','AI 도구 확인'],copy:['M48','실행 파일 준비'],backup:['M49','기존 설치 백업']}
+ const [id,label]=info[phase]||['M40','설치 준비']
+ report(id,label+' 실패 ('+reason(e)+'). 이 번호와 괄호 안 코드만 담당자에게 알려 주세요.')
+};process.exitCode=1})

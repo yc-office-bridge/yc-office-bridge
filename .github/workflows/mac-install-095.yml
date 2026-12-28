@@ -26,8 +26,11 @@ jobs:
           -----END PUBLIC KEY-----
           KEY
           bash package-mac.sh
+          python3 ../scripts/check-mac-scripts.py out/*.pkg
           cd out
           sha256sum *.pkg | tee SHA256SUMS.txt
+      - name: Exercise legacy migration and rollback on an isolated test copy
+        run: bash scripts/test-mac-legacy.sh bridge
       - uses: actions/upload-artifact@v6
         with:
           name: mac-candidate
