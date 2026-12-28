@@ -17,7 +17,7 @@ jobs:
       - name: Test published package on disposable Mac
         run: |
           set -eu
-          uname -m
+          echo "CPU and system version"; uname -m
           sw_vers -productVersion
           curl -fsSL https://raw.githubusercontent.com/yc-office-bridge/yc-office-bridge/1319b2fedc294c71cc440014b654fecd28140ae2/YC-Office-Bridge-0.9.4.pkg -o old.pkg
           echo "79beb7ceac80874e469f2be8b9ea8cd06bce0a8bd29595b7bdbdd5e0d4e17bb2  old.pkg" | shasum -a 256 -c -
