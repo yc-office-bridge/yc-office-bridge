@@ -1,0 +1,25 @@
+name: Mac installer baseline 094
+on:
+  push:
+    branches: [fix/mac-installer-095]
+    paths: ['.github/workflows/mac-baseline-094.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - name: Test published package on disposable Mac
+        run: |
+          set -eu
+          uname -m
+          sw_vers -productVersion
+          curl -fsSL https://raw.githubusercontent.com/yc-office-bridge/yc-office-bridge/1319b2fedc294c71cc440014b654fecd28140ae2/YC-Office-Bridge-0.9.4.pkg -o old.pkg
+          echo "79beb7ceac80874e469f2be8b9ea8cd06bce0a8bd29595b7bdbdd5e0d4e17bb2  old.pkg" | shasum -a 256 -c -
+          sudo installer -pkg "$PWD/old.pkg" -target / -verboseR || { sudo tail -120 /var/log/install.log | grep -Ei 'postinstall|yc-install|script error|officebridge|failed|packagekit: install error' | cut -c1-250; exit 1; }
+          curl -fsS http://127.0.0.1:37881/health | python3 -c "import sys,json;print(json.load(sys.stdin)['version'])"
