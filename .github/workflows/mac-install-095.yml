@@ -9,7 +9,7 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: |
@@ -28,7 +28,7 @@ jobs:
           bash package-mac.sh
           cd out
           sha256sum *.pkg | tee SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: mac-candidate
           path: bridge/out/
@@ -38,14 +38,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26-intel
+          - os: macos-15-intel
             cpu: x86_64
-          - os: macos-26
+          - os: macos-15
             cpu: arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: mac-candidate
       - name: Install twice and check native runtime and startup
@@ -54,9 +54,10 @@ jobs:
           sw_vers
           test "$(uname -m)" = "${{ matrix.cpu }}"
           shasum -a 256 -c SHA256SUMS.txt
+          pkgutil --expand-full "$PWD/YC-Office-Bridge-0.9.5.pkg" "$RUNNER_TEMP/unpacked"
           dir="$HOME/Library/Application Support/YC Office Bridge"
           for n in 1 2; do
-            sudo /usr/sbin/installer -pkg "$PWD/YC-Office-Bridge-0.9.5.pkg" -target /
+            sudo /usr/sbin/installer -verboseR -dumplog -pkg "$PWD/YC-Office-Bridge-0.9.5.pkg" -target /
             launchctl print "gui/$(id -u)/com.remaxyc.officebridge" >/dev/null
             "$dir/node" -e "if(process.arch!==({x86_64:'x64',arm64:'arm64'})['${{ matrix.cpu }}'])process.exit(1)"
             curl -fsS http://127.0.0.1:37881/health | jq -e '.service=="YC Office Bridge" and .version=="0.9.5"'

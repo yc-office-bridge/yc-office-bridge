@@ -8,6 +8,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/scripts" "$stage/package" "$stage/check"
 cp -R bridge workspace Install.command postinstall "$stage/scripts/"
+bash bundle-mac.sh "$stage/scripts"
 chmod +x "$stage/scripts/postinstall" "$stage/scripts/Install.command"
 pkg="$PWD/out/YC-Office-Bridge-$version.pkg"
 (
@@ -17,11 +18,10 @@ pkg="$PWD/out/YC-Office-Bridge-$version.pkg"
  cat > PackageInfo <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <pkg-info format-version="2" identifier="com.remaxyc.officebridge.setup" version="$version" install-location="/" auth="root">
-  <payload numberOfFiles="0" installKBytes="0"/>
   <scripts><postinstall file="./postinstall" timeout="1200"/></scripts>
 </pkg-info>
 XML
- bsdtar --format=xar -cf "$pkg" PackageInfo Scripts
+ bsdtar --format=xar --options xar:compression=none -cf "$pkg" PackageInfo Scripts
  cd ../check
  bsdtar -xf "$pkg"
  cmp PackageInfo ../package/PackageInfo

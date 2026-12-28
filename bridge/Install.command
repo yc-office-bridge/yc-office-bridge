@@ -27,7 +27,10 @@ d=$(mktemp -d "$cache/setup.XXXXXXXX")
 trap 'rm -rf "$d"' EXIT
 file=node-v22.24.0-darwin-$arch
 valid(){ [[ -f "$1" ]] && [[ "$(shasum -a 256 "$1" | cut -d ' ' -f1)" == "$hash" ]]; }
-if valid "$cache/$file.tar.gz"; then
+if [[ -f "node-archives/$file.tar.gz" ]]; then
+  say "[M09] 설치 파일에 포함된 Node.js 확인 중"
+  cp "node-archives/$file.tar.gz" "$d/node.tar.gz" || fail M08 "임시 파일 쓰기 실패"
+elif valid "$cache/$file.tar.gz"; then
   cp "$cache/$file.tar.gz" "$d/node.tar.gz"
   say '[M10] 이전에 검증한 Node.js 파일 재사용'
 else
