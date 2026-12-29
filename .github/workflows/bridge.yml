@@ -69,6 +69,7 @@ jobs:
           bash bridge/build-linux.sh "$SITE"
           node bridge/cloud.mjs stage "$RUNNER_TEMP/dist" "$SITE"
           (cd "$RUNNER_TEMP/dist" && shasum -a 256 -c SHA256SUMS.txt)
+          python3 scripts/check-mac-scripts.py bridge/out/*.pkg
           bsdtar -tf bridge/out/*.pkg
           file bridge/watch-x64.exe | grep -Ei 'x86-64|x86_64'
           file bridge/watch-arm64.exe | grep -Ei 'aarch64|arm64'

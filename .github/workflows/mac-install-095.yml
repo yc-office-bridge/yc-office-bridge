@@ -1,0 +1,70 @@
+name: Verify Bridge 0.9.5 on both Mac architectures
+on:
+  push:
+    branches: [fix/mac-installer-095]
+    paths: ['bridge/**', '.github/workflows/mac-install-095.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libarchive-tools cpio zsh
+          cd bridge
+          zsh -n Install.command
+          bash -n postinstall
+          node --check bridge/setup/install.mjs
+          node configure-origin.mjs https://ai.yc-realty-6578.chatgpt.site
+          cat > bridge/release.pem <<'KEY'
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEAtij/SQZpiI1SRAW9IHn0F18xuB84iqcSMgjVo02NEb4=
+          -----END PUBLIC KEY-----
+          KEY
+          bash package-mac.sh
+          python3 ../scripts/check-mac-scripts.py out/*.pkg
+          cd out
+          sha256sum *.pkg | tee SHA256SUMS.txt
+      - name: Exercise legacy migration and rollback on an isolated test copy
+        run: bash scripts/test-mac-legacy.sh bridge
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mac-candidate
+          path: bridge/out/
+  native:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            cpu: x86_64
+          - os: macos-15
+            cpu: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-candidate
+      - name: Install twice and check native runtime and startup
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          shasum -a 256 -c SHA256SUMS.txt
+          pkgutil --expand-full "$PWD/YC-Office-Bridge-0.9.5.pkg" "$RUNNER_TEMP/unpacked"
+          dir="$HOME/Library/Application Support/YC Office Bridge"
+          for n in 1 2; do
+            sudo /usr/sbin/installer -verboseR -dumplog -pkg "$PWD/YC-Office-Bridge-0.9.5.pkg" -target /
+            launchctl print "gui/$(id -u)/com.remaxyc.officebridge" >/dev/null
+            "$dir/node" -e "if(process.arch!==({x86_64:'x64',arm64:'arm64'})['${{ matrix.cpu }}'])process.exit(1)"
+            curl -fsS http://127.0.0.1:37881/health | jq -e '.service=="YC Office Bridge" and .version=="0.9.5"'
+            "$dir/runtime/bin/codex" --version
+          done
+      - if: always()
+        run: grep '^YC-Bridge' "$HOME/Library/Logs/YC-Office-Bridge-install.log" || true

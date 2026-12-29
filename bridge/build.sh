@@ -12,7 +12,8 @@ node release.mjs
 cp stable.json out/
 scripts="$(mktemp -d)"
 cp -R bridge workspace Install.command postinstall "$scripts/"
+bash bundle-mac.sh "$scripts"
 chmod +x "$scripts/postinstall"
-pkgbuild --nopayload --scripts "$scripts" --identifier com.remaxyc.officebridge.setup --version 0.9.4 out/YC-Office-Bridge-0.9.4.pkg
+pkgbuild --nopayload --scripts "$scripts" --identifier com.remaxyc.officebridge.setup --version 0.9.5 out/YC-Office-Bridge-0.9.5.pkg
 makensis -V2 setup.nsi
 node register-downloads.mjs
